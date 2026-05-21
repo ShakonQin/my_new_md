@@ -1,0 +1,43 @@
+{
+  "name": "my-new-md",
+  "version": "1.0.0",
+  "description": "全功能Markdown笔记应用",
+  "main": "./out/main/index.js",
+  "author": "my_new_md",
+  "license": "MIT",
+  "scripts": {
+    "dev": "LIBVA_DRIVER_NAME=dummy electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "LIBVA_DRIVER_NAME=dummy electron-vite preview",
+    "start": "LIBVA_DRIVER_NAME=dummy electron-vite preview",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "npm run typecheck:node && npm run typecheck:web"
+  },
+  "dependencies": {
+    "@ant-design/icons": "^5.5.0",
+    "@electron-toolkit/utils": "^3.0.0",
+    "@monaco-editor/react": "^4.6.0",
+    "antd": "^5.22.0",
+    "dayjs": "^1.11.13",
+    "highlight.js": "^11.10.0",
+    "katex": "^0.16.11",
+    "marked": "^15.0.0",
+    "mermaid": "^11.4.0",
+    "monaco-editor": "^0.52.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/katex": "^0.16.7",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^2.3.0",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.0"
+  }
+}
