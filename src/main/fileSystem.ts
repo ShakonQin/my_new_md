@@ -1,4 +1,4 @@
-import { readFile as fsReadFile, writeFile as fsWriteFile, readdir, stat, mkdir, rm, rename, FSWatcher, watch } from 'fs/promises'
+import { readFile as fsReadFile, writeFile as fsWriteFile, readdir, stat, mkdir, rm, rename, watch } from 'fs/promises'
 import { join, extname, basename } from 'path'
 
 export interface FileInfo {
@@ -73,7 +73,7 @@ export async function statPath(targetPath: string): Promise<FileInfo> {
   }
 }
 
-const watchers: Map<string, FSWatcher> = new Map()
+const watchers: Map<string, AbortController> = new Map()
 
 export async function watchDir(
   dirPath: string,
@@ -82,19 +82,18 @@ export async function watchDir(
   // Close existing watcher for this path
   const existing = watchers.get(dirPath)
   if (existing) {
-    await existing.close()
+    existing.abort()
   }
 
-  const watcher = watch(dirPath)
-  watchers.set(dirPath, watcher)
+  const controller = new AbortController()
+  watchers.set(dirPath, controller)
 
-  ;(async () => {
-    try {
-      for await (const event of watcher) {
-        callback(event.eventType, event.filename)
-      }
-    } catch {
-      // Watcher was closed
+  try {
+    const watcher = watch(dirPath, { signal: controller.signal })
+    for await (const event of watcher) {
+      callback(event.eventType, event.filename)
     }
-  })()
+  } catch {
+    // Watcher was closed or aborted
+  }
 }

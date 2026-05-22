@@ -8,8 +8,52 @@ marked.setOptions({
   breaks: true
 })
 
+// Generate consistent heading slugs (shared between TOC and renderer)
+let headingSlugs: Record<string, number> = {}
+
+function generateHeadingSlug(text: string): string {
+  const clean = text.replace(/[*_`~\[\]]/g, '').trim()
+  let slug = clean
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^\w一-鿿-]/g, '')
+
+  if (headingSlugs[slug] !== undefined) {
+    headingSlugs[slug]++
+    slug = `${slug}-${headingSlugs[slug]}`
+  } else {
+    headingSlugs[slug] = 0
+  }
+
+  return slug
+}
+
 // Custom renderer for task lists
 const renderer = new marked.Renderer()
+
+// Heading rendering with id for TOC navigation
+renderer.heading = function (token) {
+  const depth = token.depth
+  const text = this.parser.parseInline(token.tokens)
+  const id = generateHeadingSlug(token.raw.replace(/^#{1,6}\s+/, '').replace(/\n+$/, ''))
+  return `<h${depth} id="${id}">${text}</h${depth}>\n`
+}
+
+// Image rendering with click-to-zoom class
+renderer.image = function (token) {
+  const href = typeof token.href === 'string' ? token.href : String(token.href || '')
+  const text = typeof token.text === 'string' ? token.text : String(token.text || '')
+  const title = token.title ? ` title="${token.title}"` : ''
+  // Parse size from alt text: ![alt =widthxheight](url)
+  const sizeMatch = text.match(/^(.*?)\s*=\s*(\d+)x(\d+)\s*$/)
+  if (sizeMatch) {
+    const alt = sizeMatch[1]
+    const width = sizeMatch[2]
+    const height = sizeMatch[3]
+    return `<img class="preview-image" src="${href}" alt="${alt}"${title} width="${width}" height="${height}" style="width:${width}px;height:${height}px" />`
+  }
+  return `<img class="preview-image" src="${href}" alt="${text}"${title} />`
+}
 
 renderer.listitem = function (token) {
   const text = typeof token.text === 'string' ? token.text : String(token.text || '')
@@ -68,10 +112,39 @@ function processLatex(text: string): string {
   return text
 }
 
-// Wiki link support: [[note]]
+// Embed support: ![[note]] and ![[note#heading]]
+// Returns placeholders and a list of notes to embed
+export interface EmbedInfo {
+  noteName: string
+  heading?: string
+  placeholder: string
+}
+
+function extractEmbeds(text: string): { text: string; embeds: EmbedInfo[] } {
+  const embeds: EmbedInfo[] = []
+  let idx = 0
+
+  text = text.replace(/!\[\[([^\]]+?)\]\]/g, (_match, ref) => {
+    const parts = ref.split('#')
+    const noteName = parts[0].trim()
+    const heading = parts[1]?.trim()
+    const placeholder = `__EMBED_${idx++}__`
+    embeds.push({ noteName, heading, placeholder })
+    return placeholder
+  })
+
+  return { text, embeds }
+}
+
+// Wiki link support: [[note]] and [[note#heading]]
 function processWikiLinks(text: string): string {
-  return text.replace(/\[\[([^\]]+?)\]\]/g, (_match, noteName) => {
-    return `<a class="wiki-link" data-note="${noteName}" href="#">${noteName}</a>`
+  return text.replace(/\[\[([^\]]+?)\]\]/g, (_match, ref) => {
+    const parts = ref.split('#')
+    const noteName = parts[0].trim()
+    const heading = parts[1]?.trim()
+    const displayText = heading ? `${noteName} > ${heading}` : noteName
+    const dataAttrs = `data-note="${noteName}"${heading ? ` data-heading="${heading}"` : ''}`
+    return `<a class="wiki-link" ${dataAttrs} href="#">${displayText}</a>`
   })
 }
 
@@ -83,7 +156,12 @@ function processTags(text: string): string {
 }
 
 export function renderMarkdown(content: string): string {
+  headingSlugs = {} // Reset slug dedup state
   let processed = content
+
+  // Extract embeds before processing
+  const { text, embeds } = extractEmbeds(processed)
+  processed = text
 
   // Process LaTeX before marked
   processed = processLatex(processed)
@@ -96,7 +174,21 @@ export function renderMarkdown(content: string): string {
 
   // Parse with marked
   const result = marked.parse(processed)
-  return typeof result === 'string' ? result : ''
+  let html = typeof result === 'string' ? result : ''
+
+  // Store embed info for later resolution
+  html = html.replace(/__EMBED_(\d+)__/g, (match, idxStr) => {
+    const idx = parseInt(idxStr)
+    const embed = embeds[idx]
+    if (embed) {
+      return `<div class="embed-block" data-note="${embed.noteName}"${embed.heading ? ` data-heading="${embed.heading}"` : ''} data-source="嵌入自: ${embed.noteName}${embed.heading ? '#' + embed.heading : ''}">
+        <div class="embed-loading">加载中: ${embed.noteName}...</div>
+      </div>`
+    }
+    return match
+  })
+
+  return html
 }
 
 // Extract headings for TOC
@@ -109,24 +201,21 @@ export interface TocItem {
 export function extractToc(content: string): TocItem[] {
   const items: TocItem[] = []
   const lines = content.split('\n')
-  const slugCount: Record<string, number> = {}
+  const localSlugs: Record<string, number> = {}
 
   for (const line of lines) {
     const match = line.match(/^(#{1,6})\s+(.+)$/)
     if (match) {
       const level = match[1].length
       const text = match[2].replace(/[*_`~\[\]]/g, '').trim()
-      let slug = text
-        .toLowerCase()
-        .replace(/\s+/g, '-')
-        .replace(/[^\w一-鿿-]/g, '')
+      const clean = text.toLowerCase().replace(/\s+/g, '-').replace(/[^\w一-鿿-]/g, '')
+      let slug = clean
 
-      // Handle duplicate slugs
-      if (slugCount[slug] !== undefined) {
-        slugCount[slug]++
-        slug = `${slug}-${slugCount[slug]}`
+      if (localSlugs[slug] !== undefined) {
+        localSlugs[slug]++
+        slug = `${slug}-${localSlugs[slug]}`
       } else {
-        slugCount[slug] = 0
+        localSlugs[slug] = 0
       }
 
       items.push({ id: slug, text, level })

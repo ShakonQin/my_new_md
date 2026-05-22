@@ -17,7 +17,8 @@ export function TocPanel({ content }: TocPanelProps) {
     const headings = previewPane.querySelectorAll('h1, h2, h3, h4, h5, h6')
     let current = ''
 
-    for (const heading of headings) {
+    for (let i = 0; i < headings.length; i++) {
+      const heading = headings[i]
       const rect = heading.getBoundingClientRect()
       const previewRect = previewPane.getBoundingClientRect()
       if (rect.top <= previewRect.top + 100) {
@@ -37,18 +38,10 @@ export function TocPanel({ content }: TocPanelProps) {
   }, [handleScroll])
 
   const handleTocClick = (item: TocItem) => {
-    const previewPane = document.querySelector('.preview-pane')
-    if (!previewPane) return
-
-    // Find the heading in the preview by matching text content
-    const headings = previewPane.querySelectorAll('h1, h2, h3, h4, h5, h6')
-    for (const heading of headings) {
-      const text = heading.textContent?.replace(/[*_`~\[\]]/g, '').trim()
-      if (text === item.text) {
-        heading.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        setActiveId(item.id)
-        break
-      }
+    const el = document.getElementById(item.id)
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      setActiveId(item.id)
     }
   }
 

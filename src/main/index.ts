@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron'
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import { readFile, writeFile, readDir, createDir, deletePath, renamePath, statPath, watchDir } from './fileSystem'
@@ -133,4 +133,13 @@ ipcMain.handle('dialog:save-file', async (_event, defaultName?: string) => {
   })
   if (result.canceled) return null
   return result.filePath
+})
+
+// Shell operations
+ipcMain.on('shell:show-in-explorer', (_event, filePath: string) => {
+  shell.showItemInFolder(filePath)
+})
+
+ipcMain.on('shell:open-external', (_event, url: string) => {
+  shell.openExternal(url)
 })

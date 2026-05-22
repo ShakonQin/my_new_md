@@ -16,6 +16,8 @@ export interface ElectronAPI {
   openDirectory: () => Promise<string | null>
   openFile: (filters?: { name: string; extensions: string[] }[]) => Promise<string | null>
   saveFile: (defaultName?: string) => Promise<string | null>
+  showInExplorer: (filePath: string) => void
+  openExternal: (url: string) => void
 }
 
 export interface FileInfo {

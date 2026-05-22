@@ -16,6 +16,11 @@ interface EditorStore {
   activeTabId: string | null
   isPreviewVisible: boolean
   isTocVisible: boolean
+  isSplitView: boolean
+  splitRatio: number
+  splitTabId: string | null
+  splitMode: 'edit' | 'preview'
+  editorPreviewRatio: number
 
   openFile: (filePath: string, content: string) => void
   closeTab: (tabId: string) => void
@@ -25,6 +30,10 @@ interface EditorStore {
   getActiveTab: () => Tab | undefined
   togglePreview: () => void
   toggleToc: () => void
+  toggleSplitView: () => void
+  setSplitRatio: (ratio: number) => void
+  setEditorPreviewRatio: (ratio: number) => void
+  setSplitTab: (tabId: string | null, mode: 'edit' | 'preview') => void
   setTabScrollTop: (tabId: string, scrollTop: number) => void
   setTabCursorPosition: (tabId: string, line: number, column: number) => void
   saveSession: () => void
@@ -38,6 +47,11 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
   activeTabId: null,
   isPreviewVisible: true,
   isTocVisible: true,
+  isSplitView: false,
+  splitRatio: 0.5,
+  splitTabId: null,
+  splitMode: 'edit',
+  editorPreviewRatio: 0.5,
 
   openFile: (filePath, content) => {
     const { tabs } = get()
@@ -117,6 +131,27 @@ export const useEditorStore = create<EditorStore>((set, get) => ({
     set((state) => ({ isTocVisible: !state.isTocVisible }))
     get().saveSession()
   },
+
+  toggleSplitView: () => {
+    set((state) => {
+      if (state.isSplitView) {
+        return { isSplitView: false, splitTabId: null }
+      }
+      // Default split: same tab, right side shows preview
+      return {
+        isSplitView: true,
+        splitTabId: state.activeTabId,
+        splitMode: 'preview' as const,
+        splitRatio: 0.5
+      }
+    })
+  },
+
+  setSplitRatio: (ratio) => set({ splitRatio: Math.max(0.2, Math.min(0.8, ratio)) }),
+
+  setEditorPreviewRatio: (ratio) => set({ editorPreviewRatio: Math.max(0.2, Math.min(0.8, ratio)) }),
+
+  setSplitTab: (tabId, mode) => set({ splitTabId: tabId, splitMode: mode }),
 
   setTabScrollTop: (tabId, scrollTop) => {
     set((state) => ({

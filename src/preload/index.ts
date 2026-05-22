@@ -34,7 +34,11 @@ const api = {
   openFile: (filters?: Electron.FileFilter[]): Promise<string | null> =>
     ipcRenderer.invoke('dialog:open-file', filters),
   saveFile: (defaultName?: string): Promise<string | null> =>
-    ipcRenderer.invoke('dialog:save-file', defaultName)
+    ipcRenderer.invoke('dialog:save-file', defaultName),
+
+  // Shell operations
+  showInExplorer: (filePath: string) => ipcRenderer.send('shell:show-in-explorer', filePath),
+  openExternal: (url: string) => ipcRenderer.send('shell:open-external', url)
 }
 
 contextBridge.exposeInMainWorld('api', api)
